@@ -16,6 +16,8 @@ Everything a Laravel app needs to take attendance from **ZKTeco** devices:
   IP, protocol, port, comm key, status).
 - **Attendance dashboard**: date-wise punch list with punch time, Prev / Next
   day, and a *Daily In / Out* view (first / last punch, duration, all times).
+- **JSON API** with the same features for SPAs, mobile apps and other services
+  (Sanctum token auth), and optional **permissions** (Gate / spatie) per action.
 - **Day-wise sync**: `zkteco:sync --today`, scheduled automatically.
 - Optional **forwarding** of push traffic to another ADMS server (e.g. ZKBio
   Time) and optional import from the **ZKBio Time** web REST API.
@@ -31,6 +33,8 @@ PHP 8.0+.
 2. [Installation](#installation)
 3. [Configuration](#configuration)
 4. [Dashboard](#dashboard)
+   - [Prefix, login and permissions](#prefix-login-and-permissions)
+   - [JSON API](#json-api)
 5. [Devices](#devices)
 6. [Getting punches: SDK vs push](#getting-punches-sdk-vs-push)
 7. [Push (ADMS) setup](#push-adms-setup)
@@ -110,7 +114,7 @@ composer update alauddin020/zkteco
 | `zkteco-config` | configuration | `config/zkteco.php` |
 | `zkteco-migrations` | migrations | `database/migrations` |
 | `zkteco-views` | Blade views | `resources/views/vendor/zkteco` |
-| `zkteco-routes` | route files (reference copy) | `routes/zkteco.php`, `routes/zkteco-iclock.php` |
+| `zkteco-routes` | route files (reference copy) | `routes/zkteco.php`, `routes/zkteco-api.php`, `routes/zkteco-iclock.php` |
 
 ```bash
 php artisan vendor:publish --tag=zkteco-views
@@ -154,7 +158,9 @@ Environment variables:
 | `ZKTECO_ATTENDANCE_LOGS_TABLE` | `zkteco_attendance_logs` | punches table name |
 | `ZKTECO_ROUTES` | `true` | register the dashboard routes |
 | `ZKTECO_ROUTE_PREFIX` | `zkteco` | dashboard URL prefix (`''` = site root) |
-| `ZKTECO_PERMISSION_VIEW` / `_SYNC` / `_MANAGE` | - | Gate ability per dashboard action ([permissions](#prefix-login-and-permissions)) |
+| `ZKTECO_PERMISSION_VIEW` / `_SYNC` / `_MANAGE` | - | Gate ability per action, dashboard and API ([permissions](#prefix-login-and-permissions)) |
+| `ZKTECO_API` | `true` | register the JSON API |
+| `ZKTECO_API_PREFIX` | `api/zkteco` | JSON API URL prefix |
 | `ZKTECO_ICLOCK` | `true` | register the `/iclock` push routes |
 | `ZKTECO_ICLOCK_LOG` | `true` | log every push request (except polling) |
 | `ZKTECO_ADMS_FORWARD_URL` | - | also relay push traffic to this ADMS server |
@@ -210,8 +216,11 @@ built from `config/zkteco.php`:
 
 - **Prefix:** e.g. `'prefix' => 'admin/attendance'` serves the dashboard at `/admin/attendance`.
   `''` serves it at the site root.
-- **Login:** `auth` (default) sends guests to your `login` route. Use another guard with
-  `'auth:admin'`, or add more middleware (`'verified'`, your own role middleware, ...).
+- **Login:** `auth` (default) sends guests to your `login` route. Apps **without** a
+  login page (API only) get `401 Unauthenticated` instead of the
+  `Route [login] not defined` error: the package serves `auth` / `auth:guard` with its own
+  `zkteco.auth` middleware. Use another guard with `'auth:admin'`, or add more middleware
+  (`'verified'`, your own role middleware, ...).
 - **Permissions:** give an action a Gate ability and the routes get Laravel's
   `can:` middleware. Users without it get **403**, and its buttons are hidden.
   `null` = no extra check.
@@ -264,6 +273,103 @@ In your own views, `Alal\Zkteco\Support\Access::allows('manage')` tells whether
 the current user may perform an action.
 
 Set `routes.enabled` to `false` to skip the dashboard and build your own UI.
+
+### JSON API
+
+The same features as JSON, for SPAs, mobile apps and other services. Enabled by default:
+
+```php
+'api' => [
+    'enabled'    => true,
+    'prefix'     => 'api/zkteco',
+    'middleware' => ['api', 'auth:sanctum'],
+    'name'       => 'zkteco.api.',
+],
+```
+
+- Authentication: [Laravel Sanctum](https://laravel.com/docs/sanctum) tokens
+  (`Authorization: Bearer <token>`). If the `sanctum` guard is not configured the
+  default guard is used.
+- Responses are always JSON: `401` not logged in, `403` no permission, `404` unknown
+  device, `422` validation errors.
+- The [permissions](#prefix-login-and-permissions) (`view`, `sync`, `manage`) apply to the API too.
+- API only, no dashboard: set `routes.enabled` to `false`.
+
+| Method | URL | Permission | |
+|---|---|---|---|
+| GET | `/api/zkteco/attendance` | view | punches, newest first (paginated) |
+| GET | `/api/zkteco/attendance/daily` | view | one row per user per day: in, out, duration, all times |
+| POST | `/api/zkteco/sync` | sync | sync devices; body `device?`, `date?` |
+| GET | `/api/zkteco/devices` | view | device list |
+| POST | `/api/zkteco/devices` | manage | create device |
+| GET | `/api/zkteco/devices/{name}` | view | one device |
+| PUT/PATCH | `/api/zkteco/devices/{name}` | manage | update device (send all fields; `status` kept if omitted) |
+| DELETE | `/api/zkteco/devices/{name}` | manage | delete device (punches are kept) |
+| PATCH | `/api/zkteco/devices/{name}/toggle` | manage | active / inactive |
+| GET | `/api/zkteco/devices/{name}/live` | view | live SDK info + users |
+| GET | `/api/zkteco/devices/{name}/attendance` | view | live SDK attendance (`?debug=1` diagnostics) |
+
+Attendance filters (query string): `device`, `user_id`, `date_from`, `date_to`
+(default: today; one date = that day), `per_page` (1-500, default 100).
+
+Device fields: `name`*, `ip`*, `protocol`* (`udp`/`tcp`/`auto`), `port`*, `timeout`*,
+`model`, `location`, `serial_number`, `comm_key`, `status`. `comm_key` is only returned
+to users with the `manage` permission.
+
+**Examples**
+
+```bash
+TOKEN=...   # e.g. $user->createToken('attendance')->plainTextToken
+
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://example.com/api/zkteco/attendance?date_from=2026-12-01"
+
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://example.com/api/zkteco/attendance/daily?date_from=2026-12-01&date_to=2026-12-07&user_id=393"
+
+curl -X POST -H "Authorization: Bearer $TOKEN" -d "date=2026-12-01" \
+  https://example.com/api/zkteco/sync
+
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"main","ip":"192.168.1.201","protocol":"tcp","port":4370,"timeout":5,"comm_key":"000000","serial_number":"TDBD262900162"}' \
+  https://example.com/api/zkteco/devices
+```
+
+`GET /api/zkteco/attendance`:
+
+```json
+{
+  "filters": { "date_from": "2026-12-01", "date_to": "2026-12-01" },
+  "current_page": 1,
+  "data": [
+    {
+      "id": 2, "device": "main", "user_id": "393",
+      "punch_at": "2026-12-01 13:05:00", "date": "2026-12-01", "time": "13:05:00",
+      "type": 1, "punch": "Check Out", "state": 15, "verify": "Face"
+    }
+  ],
+  "per_page": 100,
+  "total": 1
+}
+```
+
+`GET /api/zkteco/attendance/daily`:
+
+```json
+{
+  "data": [
+    {
+      "date": "2026-12-01", "user_id": "393",
+      "in": "2026-12-01 09:38:00", "out": "2026-12-01 13:05:00",
+      "duration_minutes": 207, "punches": 2,
+      "times": [
+        { "time": "09:38:00", "type": 0, "punch": "Check In",  "verify": "Face", "device": "main" },
+        { "time": "13:05:00", "type": 1, "punch": "Check Out", "verify": "Face", "device": "main" }
+      ]
+    }
+  ]
+}
+```
 
 ## Devices
 
@@ -583,9 +689,9 @@ AttendanceLog::whereBetween('punch_at', [today(), today()->endOfDay()])
 
 - **Views:** `php artisan vendor:publish --tag=zkteco-views`, then edit `resources/views/vendor/zkteco`.
   All pages extend `zkteco::layout`.
-- **Routes:** set `routes.enabled` to `false` and register your own, using the
-  package controllers (`Alal\Zkteco\Http\Controllers\...`) or the reference copy
-  from `--tag=zkteco-routes`. Same for `iclock.enabled`.
+- **Routes:** set `routes.enabled` / `api.enabled` / `iclock.enabled` to `false` and
+  register your own, using the package controllers (`Alal\Zkteco\Http\Controllers\...`,
+  `...\Api\...`) or the reference copies from `--tag=zkteco-routes`.
 - **Migrations:** publish with `--tag=zkteco-migrations` and set `run_migrations` to `false`.
 - **Schedule:** set `schedule.enabled` to `false` and schedule `zkteco:sync` yourself.
 
@@ -593,6 +699,7 @@ AttendanceLog::whereBetween('punch_at', [today(), today()->endOfDay()])
 
 | Symptom | Cause / fix |
 |---|---|
+| `Route [login] not defined` | Your app has no login page. Update to 2.1+: `auth` in `routes.middleware` / `api.middleware` then answers 401 instead. |
 | Users load but attendance `count: 0`, debug shows `records: 0`, `code 4989` | Firmware gives logs only over push. Use [push](#push-adms-setup). |
 | `Invalid request (Unsupported SSL request)` | The device pushes over HTTPS - see [Devices that use HTTPS](#devices-that-use-https). |
 | Requests arrive from a public / router IP | NAT between networks; set the device's **serial number** so punches are matched. |

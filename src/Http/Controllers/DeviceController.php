@@ -2,12 +2,12 @@
 
 namespace Alal\Zkteco\Http\Controllers;
 
+use Alal\Zkteco\Http\Requests\DeviceRequest;
 use Alal\Zkteco\Models\Device;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Throwable;
 
@@ -28,9 +28,9 @@ class DeviceController extends Controller
         return view('zkteco::devices.form', ['device' => new Device]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(DeviceRequest $request): RedirectResponse
     {
-        $device = Device::create($this->validated($request));
+        $device = Device::create($request->deviceData());
 
         return redirect()->route('zkteco.devices.index')->with('status', "Device [{$device->name}] added.");
     }
@@ -38,10 +38,14 @@ class DeviceController extends Controller
     /** Live device info and user list over the SDK. */
     public function show(Device $device): View
     {
-        $info = null;
-        $users = [];
-        $error = null;
+        ['info' => $info, 'users' => $users, 'error' => $error] = static::liveInfo($device);
 
+        return view('zkteco::devices.show', compact('device', 'info', 'users', 'error'));
+    }
+
+    /** Live SDK info + users (shared by the dashboard and the API). */
+    public static function liveInfo(Device $device): array
+    {
         try {
             [$info, $users] = $device->client()->run(fn ($zk) => [[
                 'protocol' => strtoupper($zk->protocol()),
@@ -52,11 +56,11 @@ class DeviceController extends Controller
                 'time'     => $zk->getTime(),
                 'sizes'    => $zk->sizes(),
             ], $zk->getUsers()]);
-        } catch (Throwable $e) {
-            $error = $e->getMessage();
-        }
 
-        return view('zkteco::devices.show', compact('device', 'info', 'users', 'error'));
+            return ['info' => $info, 'users' => $users, 'error' => null];
+        } catch (Throwable $e) {
+            return ['info' => null, 'users' => [], 'error' => $e->getMessage()];
+        }
     }
 
     public function edit(Device $device): View
@@ -64,9 +68,9 @@ class DeviceController extends Controller
         return view('zkteco::devices.form', compact('device'));
     }
 
-    public function update(Request $request, Device $device): RedirectResponse
+    public function update(DeviceRequest $request, Device $device): RedirectResponse
     {
-        $device->update($this->validated($request, $device));
+        $device->update($request->deviceData());
 
         return redirect()->route('zkteco.devices.index')->with('status', "Device [{$device->name}] updated.");
     }
@@ -114,30 +118,5 @@ class DeviceController extends Controller
         } catch (Throwable $e) {
             return response()->json(['device' => $device->name, 'error' => $e->getMessage()], 502);
         }
-    }
-
-    private function validated(Request $request, ?Device $device = null): array
-    {
-        $data = $request->validate([
-            'name'          => ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9_-]+$/', Rule::unique((new Device)->getTable(), 'name')->ignore($device)],
-            'model'         => ['nullable', 'string', 'max:100'],
-            'location'      => ['nullable', 'string', 'max:150'],
-            'serial_number' => ['nullable', 'string', 'max:50', Rule::unique((new Device)->getTable(), 'serial_number')->ignore($device)],
-            'ip'            => ['required', 'ip'],
-            'protocol'      => ['required', Rule::in(Device::PROTOCOLS)],
-            'port'          => ['required', 'integer', 'between:1,65535'],
-            'comm_key'      => ['nullable', 'string', 'max:20', 'regex:/^\d*$/'],
-            'timeout'       => ['required', 'integer', 'between:1,60'],
-            'status'        => ['nullable', 'boolean'],
-        ], [
-            'name.regex'     => 'The name may only contain letters, numbers, dashes and underscores.',
-            'comm_key.regex' => 'The comm key must be numeric.',
-        ]);
-
-        $data['comm_key'] = ($data['comm_key'] ?? '') === '' ? '0' : $data['comm_key'];
-        $data['serial_number'] = ($data['serial_number'] ?? '') === '' ? null : $data['serial_number'];
-        $data['status'] = $request->boolean('status');
-
-        return $data;
     }
 }

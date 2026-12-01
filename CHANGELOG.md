@@ -3,6 +3,14 @@
 ## 2.1.0 - 2026-12-01
 
 ### Added
+- JSON API (`/api/zkteco/...`, config `api`): attendance list, daily In / Out,
+  sync, device CRUD / toggle, live device info and attendance. Sanctum token auth
+  (falls back to the default guard), always-JSON responses, same permissions.
+- `zkteco.auth` middleware: `auth` / `auth:guard` in the route middleware is served
+  by it, so apps without a `login` route get 401 instead of
+  "Route [login] not defined"; guests are still redirected when the route exists.
+- `AttendanceReport` service and `DeviceRequest` form request shared by the
+  dashboard and the API.
 - Optional permission per dashboard action (`routes.permissions`: `view`, `sync`,
   `manage`), enforced with Laravel's `can:` middleware (Gates, policies,
   spatie/laravel-permission). Users without it get 403 and its buttons are hidden.
@@ -10,6 +18,7 @@
 - `ZKTECO_PERMISSION_VIEW`, `ZKTECO_PERMISSION_SYNC`, `ZKTECO_PERMISSION_MANAGE`.
 
 ### Changed
+- A device update without `status` keeps the current status.
 - Dashboard routes are listed one by one (no `Route::resource`) so each can carry
   its own permission; URLs and route names are unchanged.
 

@@ -32,9 +32,11 @@ return [
     | Attendance list (date-wise, daily In/Out), device CRUD, live device info
     | and "Sync now", served at /{prefix}.
     |
-    | middleware:  applied to every dashboard route. The default requires a
-    |              logged-in user; add your own (e.g. 'verified', a role
-    |              middleware) as needed.
+    | middleware:  applied to every dashboard route. 'auth' (and 'auth:guard')
+    |              is served by the package's zkteco.auth, which redirects
+    |              guests to your "login" route when there is one and answers
+    |              401 otherwise (no "Route [login] not defined" error).
+    |              Add your own (e.g. 'verified', a role middleware) as needed.
     |
     | permissions: optional Gate ability per action. null = only the
     |              middleware above. Set one ability for everything, or a
@@ -61,6 +63,28 @@ return [
             'sync'   => env('ZKTECO_PERMISSION_SYNC'),    // Sync buttons
             'manage' => env('ZKTECO_PERMISSION_MANAGE'),  // add / edit / delete / activate devices
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | JSON API
+    |--------------------------------------------------------------------------
+    |
+    | Everything the dashboard does, as JSON, for SPAs / mobile apps / other
+    | services: /{prefix}/attendance, /attendance/daily, /sync, /devices ...
+    | Responses are always JSON (401 / 403 / 422 included).
+    |
+    | 'auth:sanctum' uses Laravel Sanctum tokens; if the sanctum guard is not
+    | configured the default guard is used. The permissions above
+    | (routes.permissions) apply to the API as well.
+    |
+    */
+
+    'api' => [
+        'enabled'    => env('ZKTECO_API', true),
+        'prefix'     => env('ZKTECO_API_PREFIX', 'api/zkteco'),
+        'middleware' => ['api', 'auth:sanctum'],
+        'name'       => 'zkteco.api.',
     ],
 
     /*
