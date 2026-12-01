@@ -1,9 +1,9 @@
-# alauddin020/laravel-zkteco
+# alauddin020/zkteco
 
-[![Packagist](https://img.shields.io/packagist/v/alauddin020/laravel-zkteco.svg)](https://packagist.org/packages/alauddin020/laravel-zkteco)
+[![Packagist](https://img.shields.io/packagist/v/alauddin020/zkteco.svg)](https://packagist.org/packages/alauddin020/zkteco)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Composer package `alauddin020/laravel-zkteco` · PHP namespace `Alal\Zkteco`
+Composer package `alauddin020/zkteco` · PHP namespace `Alal\Zkteco`
 
 Everything a Laravel app needs to take attendance from **ZKTeco** devices:
 
@@ -60,7 +60,7 @@ On Windows enable `extension=sockets` and `extension=openssl` in `php.ini`.
 ## Installation
 
 ```bash
-composer require alauddin020/laravel-zkteco
+composer require alauddin020/zkteco
 ```
 
 The service provider and the `Zkteco` facade are auto-discovered.
@@ -88,19 +88,19 @@ php artisan migrate
 
 ### Installing from a local folder
 
-To use the package from a folder inside your project (e.g. `packages/alauddin020/laravel-zkteco`):
+To use the package from a folder inside your project (e.g. `packages/alauddin020/zkteco`):
 
 ```json
 "repositories": [
-    { "type": "path", "url": "packages/alauddin020/laravel-zkteco", "options": { "symlink": true } }
+    { "type": "path", "url": "packages/alauddin020/zkteco", "options": { "symlink": true } }
 ],
 "require": {
-    "alauddin020/laravel-zkteco": "@dev"
+    "alauddin020/zkteco": "@dev"
 }
 ```
 
 ```bash
-composer update alauddin020/laravel-zkteco
+composer update alauddin020/zkteco
 ```
 
 ### Publishable resources
@@ -533,7 +533,7 @@ AttendanceLog::whereBetween('punch_at', [today(), today()->endOfDay()])
 
 ## Upgrading from zkt/laravel-zkteco
 
-1. Replace the package: `composer remove zkt/laravel-zkteco && composer require alauddin020/laravel-zkteco`.
+1. Replace the package: `composer remove zkt/laravel-zkteco && composer require alauddin020/zkteco`.
 2. Rename the namespace `Zkt\Zkteco` to `Alal\Zkteco` in your code.
 3. Publish the config (`--tag=zkteco-config`). To keep existing tables, set
    `tables.devices` / `tables.attendance_logs` to their current names; the

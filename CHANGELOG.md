@@ -2,7 +2,7 @@
 
 ## 2.0.0 - 2026-12-01
 
-Renamed from `zkt/laravel-zkteco` to `alauddin020/laravel-zkteco` (PHP namespace `Alal\Zkteco`)
+Renamed from `zkt/laravel-zkteco` to `alauddin020/zkteco` (PHP namespace `Alal\Zkteco`)
 and turned into a complete attendance package.
 
 ### Added

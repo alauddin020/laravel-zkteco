@@ -1,5 +1,5 @@
 {
-    "name": "alauddin020/laravel-zkteco",
+    "name": "alauddin020/zkteco",
     "description": "ZKTeco attendance devices for Laravel: SDK client (old, comm-key and secure 6001 firmware over UDP/TCP), ADMS push receiver, device management, day-wise sync, attendance dashboard and ZKBio Time import.",
     "type": "library",
     "license": "MIT",
@@ -13,10 +13,10 @@
         "push",
         "zkbio-time"
     ],
-    "homepage": "https://github.com/alauddin020/laravel-zkteco",
+    "homepage": "https://github.com/alauddin020/zkteco",
     "support": {
-        "issues": "https://github.com/alauddin020/laravel-zkteco/issues",
-        "source": "https://github.com/alauddin020/laravel-zkteco"
+        "issues": "https://github.com/alauddin020/zkteco/issues",
+        "source": "https://github.com/alauddin020/zkteco"
     },
     "authors": [
         {
