@@ -1,0 +1,5 @@
+# Minimal OpenSSL config, used only if PHP cannot find its own openssl.cnf
+# (common on Windows XAMPP/Laragon) when generating the RSA handshake key.
+[ req ]
+distinguished_name = req_distinguished_name
+[ req_distinguished_name ]
