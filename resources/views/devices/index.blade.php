@@ -7,12 +7,16 @@
         <div class="row-between" style="margin-bottom:12px">
             <h2 style="margin:0">Devices</h2>
             <div>
-                <form method="POST" action="{{ route('zkteco.attendance.sync') }}" class="inline">
-                    @csrf
-                    <input type="hidden" name="date" value="{{ today()->toDateString() }}">
-                    <button class="btn light">Sync today (all active)</button>
-                </form>
-                <a class="btn" href="{{ route('zkteco.devices.create') }}">+ Add device</a>
+                @if (\Alal\Zkteco\Support\Access::allows('sync'))
+                    <form method="POST" action="{{ route('zkteco.attendance.sync') }}" class="inline">
+                        @csrf
+                        <input type="hidden" name="date" value="{{ today()->toDateString() }}">
+                        <button class="btn light">Sync today (all active)</button>
+                    </form>
+                @endif
+                @if (\Alal\Zkteco\Support\Access::allows('manage'))
+                    <a class="btn" href="{{ route('zkteco.devices.create') }}">+ Add device</a>
+                @endif
             </div>
         </div>
 
@@ -35,13 +39,17 @@
                         <td>{{ $d->port }}</td>
                         <td>{{ $d->comm_key }}</td>
                         <td>
-                            <form method="POST" action="{{ route('zkteco.devices.toggle', $d) }}" class="inline">
-                                @csrf @method('PATCH')
-                                <button class="badge {{ $d->status ? 'on' : 'off' }}" style="border:0;cursor:pointer"
-                                        title="Click to {{ $d->status ? 'deactivate' : 'activate' }}">
-                                    {{ $d->status ? 'Active' : 'Inactive' }}
-                                </button>
-                            </form>
+                            @if (\Alal\Zkteco\Support\Access::allows('manage'))
+                                <form method="POST" action="{{ route('zkteco.devices.toggle', $d) }}" class="inline">
+                                    @csrf @method('PATCH')
+                                    <button class="badge {{ $d->status ? 'on' : 'off' }}" style="border:0;cursor:pointer"
+                                            title="Click to {{ $d->status ? 'deactivate' : 'activate' }}">
+                                        {{ $d->status ? 'Active' : 'Inactive' }}
+                                    </button>
+                                </form>
+                            @else
+                                <span class="badge {{ $d->status ? 'on' : 'off' }}">{{ $d->status ? 'Active' : 'Inactive' }}</span>
+                            @endif
                         </td>
                         <td>{{ number_format($d->logs_count) }}</td>
                         <td class="muted">
@@ -49,17 +57,21 @@
                             @if ($d->last_push_at)<br><small>push {{ $d->last_push_at->diffForHumans() }}</small>@endif
                         </td>
                         <td>
-                            <form method="POST" action="{{ route('zkteco.attendance.sync') }}" class="inline">
-                                @csrf
-                                <input type="hidden" name="device" value="{{ $d->name }}">
-                                <button class="btn sm">Sync</button>
-                            </form>
-                            <a class="btn sm light" href="{{ route('zkteco.devices.edit', $d) }}">Edit</a>
-                            <form method="POST" action="{{ route('zkteco.devices.destroy', $d) }}" class="inline"
-                                  onsubmit="return confirm('Device [{{ $d->name }}] delete korben? Attendance log thakbe.')">
-                                @csrf @method('DELETE')
-                                <button class="btn sm danger">Delete</button>
-                            </form>
+                            @if (\Alal\Zkteco\Support\Access::allows('sync'))
+                                <form method="POST" action="{{ route('zkteco.attendance.sync') }}" class="inline">
+                                    @csrf
+                                    <input type="hidden" name="device" value="{{ $d->name }}">
+                                    <button class="btn sm">Sync</button>
+                                </form>
+                            @endif
+                            @if (\Alal\Zkteco\Support\Access::allows('manage'))
+                                <a class="btn sm light" href="{{ route('zkteco.devices.edit', $d) }}">Edit</a>
+                                <form method="POST" action="{{ route('zkteco.devices.destroy', $d) }}" class="inline"
+                                      onsubmit="return confirm('Delete device [{{ $d->name }}]? Its attendance logs are kept.')">
+                                    @csrf @method('DELETE')
+                                    <button class="btn sm danger">Delete</button>
+                                </form>
+                            @endif
                         </td>
                     </tr>
                 @empty

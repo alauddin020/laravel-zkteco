@@ -8,7 +8,9 @@
             <h2 style="margin:0">Device: {{ $device->name }}
                 <span class="badge {{ $device->status ? 'on' : 'off' }}">{{ $device->status ? 'Active' : 'Inactive' }}</span>
             </h2>
-            <a class="btn light sm" href="{{ route('zkteco.devices.edit', $device) }}">Edit</a>
+            @if (\Alal\Zkteco\Support\Access::allows('manage'))
+                <a class="btn light sm" href="{{ route('zkteco.devices.edit', $device) }}">Edit</a>
+            @endif
         </div>
         <p class="muted">
             {{ $device->model ?: 'Model -' }} · {{ $device->location ?: 'Location -' }} ·
@@ -34,17 +36,19 @@
             </dl>
 
             <div style="margin-top:14px">
-                <form method="POST" action="{{ route('zkteco.attendance.sync') }}" class="inline">
-                    @csrf
-                    <input type="hidden" name="device" value="{{ $device->name }}">
-                    <button class="btn">Sync this device (all)</button>
-                </form>
-                <form method="POST" action="{{ route('zkteco.attendance.sync') }}" class="inline">
-                    @csrf
-                    <input type="hidden" name="device" value="{{ $device->name }}">
-                    <input type="hidden" name="date" value="{{ today()->toDateString() }}">
-                    <button class="btn light">Sync today only</button>
-                </form>
+                @if (\Alal\Zkteco\Support\Access::allows('sync'))
+                    <form method="POST" action="{{ route('zkteco.attendance.sync') }}" class="inline">
+                        @csrf
+                        <input type="hidden" name="device" value="{{ $device->name }}">
+                        <button class="btn">Sync this device (all)</button>
+                    </form>
+                    <form method="POST" action="{{ route('zkteco.attendance.sync') }}" class="inline">
+                        @csrf
+                        <input type="hidden" name="device" value="{{ $device->name }}">
+                        <input type="hidden" name="date" value="{{ today()->toDateString() }}">
+                        <button class="btn light">Sync today only</button>
+                    </form>
+                @endif
                 <a class="btn light" href="{{ route('zkteco.devices.attendance', $device) }}" target="_blank">Live attendance JSON</a>
                 <a class="btn light" href="{{ route('zkteco.devices.attendance', [$device, 'debug' => 1]) }}" target="_blank">Attendance debug</a>
             </div>

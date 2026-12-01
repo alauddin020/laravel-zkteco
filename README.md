@@ -154,6 +154,7 @@ Environment variables:
 | `ZKTECO_ATTENDANCE_LOGS_TABLE` | `zkteco_attendance_logs` | punches table name |
 | `ZKTECO_ROUTES` | `true` | register the dashboard routes |
 | `ZKTECO_ROUTE_PREFIX` | `zkteco` | dashboard URL prefix (`''` = site root) |
+| `ZKTECO_PERMISSION_VIEW` / `_SYNC` / `_MANAGE` | - | Gate ability per dashboard action ([permissions](#prefix-login-and-permissions)) |
 | `ZKTECO_ICLOCK` | `true` | register the `/iclock` push routes |
 | `ZKTECO_ICLOCK_LOG` | `true` | log every push request (except polling) |
 | `ZKTECO_ADMS_FORWARD_URL` | - | also relay push traffic to this ADMS server |
@@ -188,9 +189,81 @@ Open `/{prefix}` (default `/zkteco`).
 - **Daily In / Out**: one row per user per day with the first punch (In), last punch (Out), duration and every punch time.
 - Filters: device, user ID, from / to date. With one day selected, *Prev day* / *Next day* buttons appear; ranges are grouped by day.
 
-> The default middleware is `['web', 'auth']`. Change `routes.middleware` to
-> match your app (e.g. add a role / permission middleware). Set
-> `routes.enabled` to `false` to use only the API and build your own UI.
+### Prefix, login and permissions
+
+All dashboard routes are registered by the service provider inside one group
+built from `config/zkteco.php`:
+
+```php
+'routes' => [
+    'prefix'     => 'zkteco',            // URLs: /zkteco, /zkteco/devices, ...
+    'middleware' => ['web', 'auth'],     // login required
+    'name'       => 'zkteco.',
+
+    'permissions' => [
+        'view'   => null,   // attendance list, device list / info, live JSON
+        'sync'   => null,   // "Sync today" / "Sync all" buttons
+        'manage' => null,   // add / edit / delete / activate devices
+    ],
+],
+```
+
+- **Prefix:** e.g. `'prefix' => 'admin/attendance'` serves the dashboard at `/admin/attendance`.
+  `''` serves it at the site root.
+- **Login:** `auth` (default) sends guests to your `login` route. Use another guard with
+  `'auth:admin'`, or add more middleware (`'verified'`, your own role middleware, ...).
+- **Permissions:** give an action a Gate ability and the routes get Laravel's
+  `can:` middleware. Users without it get **403**, and its buttons are hidden.
+  `null` = no extra check.
+
+| Action | Routes |
+|---|---|
+| `view` | `GET /`, `GET /devices`, `GET /devices/{name}`, `GET /devices/{name}/attendance.json` |
+| `sync` | `POST /sync` |
+| `manage` | `GET /devices/create`, `POST /devices`, `GET /devices/{name}/edit`, `PUT/PATCH /devices/{name}`, `DELETE /devices/{name}`, `PATCH /devices/{name}/toggle` |
+
+Also settable from `.env`: `ZKTECO_PERMISSION_VIEW`, `ZKTECO_PERMISSION_SYNC`, `ZKTECO_PERMISSION_MANAGE`.
+
+**With Laravel Gates** (e.g. in `AppServiceProvider::boot()`):
+
+```php
+use Illuminate\Support\Facades\Gate;
+
+Gate::define('zkteco.view',   fn ($user) => $user->is_admin || $user->is_hr);
+Gate::define('zkteco.sync',   fn ($user) => $user->is_admin || $user->is_hr);
+Gate::define('zkteco.manage', fn ($user) => $user->is_admin);
+```
+
+```php
+'permissions' => [
+    'view'   => 'zkteco.view',
+    'sync'   => 'zkteco.sync',
+    'manage' => 'zkteco.manage',
+],
+```
+
+**With [spatie/laravel-permission](https://github.com/spatie/laravel-permission)**
+(permissions are checked through the Gate, so the same config works):
+
+```php
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+
+Permission::findOrCreate('zkteco.view');
+Permission::findOrCreate('zkteco.sync');
+Permission::findOrCreate('zkteco.manage');
+
+Role::findOrCreate('hr')->givePermissionTo(['zkteco.view', 'zkteco.sync']);
+Role::findOrCreate('admin')->givePermissionTo(['zkteco.view', 'zkteco.sync', 'zkteco.manage']);
+```
+
+One permission for everything: set all three actions to the same ability
+(e.g. `'attendance.access'`).
+
+In your own views, `Alal\Zkteco\Support\Access::allows('manage')` tells whether
+the current user may perform an action.
+
+Set `routes.enabled` to `false` to skip the dashboard and build your own UI.
 
 ## Devices
 

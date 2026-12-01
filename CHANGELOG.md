@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.0 - 2026-12-01
+
+### Added
+- Optional permission per dashboard action (`routes.permissions`: `view`, `sync`,
+  `manage`), enforced with Laravel's `can:` middleware (Gates, policies,
+  spatie/laravel-permission). Users without it get 403 and its buttons are hidden.
+- `Alal\Zkteco\Support\Access` helper (`allows()`, `middleware()`, `ability()`).
+- `ZKTECO_PERMISSION_VIEW`, `ZKTECO_PERMISSION_SYNC`, `ZKTECO_PERMISSION_MANAGE`.
+
+### Changed
+- Dashboard routes are listed one by one (no `Route::resource`) so each can carry
+  its own permission; URLs and route names are unchanged.
+
 ## 2.0.0 - 2026-12-01
 
 Renamed from `zkt/laravel-zkteco` to `alauddin020/zkteco` (PHP namespace `Alal\Zkteco`)

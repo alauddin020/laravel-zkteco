@@ -21,15 +21,17 @@
             <div class="l" style="margin-bottom:8px">
                 Active: {{ $devices->where('status', true)->pluck('name')->implode(', ') ?: 'none' }}
             </div>
-            <form method="POST" action="{{ route('zkteco.attendance.sync') }}" class="inline">
-                @csrf
-                <input type="hidden" name="date" value="{{ today()->toDateString() }}">
-                <button class="btn">Sync today</button>
-            </form>
-            <form method="POST" action="{{ route('zkteco.attendance.sync') }}" class="inline">
-                @csrf
-                <button class="btn light">Sync all</button>
-            </form>
+            @if (\Alal\Zkteco\Support\Access::allows('sync'))
+                <form method="POST" action="{{ route('zkteco.attendance.sync') }}" class="inline">
+                    @csrf
+                    <input type="hidden" name="date" value="{{ today()->toDateString() }}">
+                    <button class="btn">Sync today</button>
+                </form>
+                <form method="POST" action="{{ route('zkteco.attendance.sync') }}" class="inline">
+                    @csrf
+                    <button class="btn light">Sync all</button>
+                </form>
+            @endif
         </div>
     </div>
 
@@ -98,7 +100,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="muted">No punches on this date. Press "Sync today" or pick another date.</td></tr>
+                        <tr><td colspan="7" class="muted">No punches on this date.@if (\Alal\Zkteco\Support\Access::allows('sync')) Press "Sync today" or pick another date.@endif</td></tr>
                     @endforelse
                     </tbody>
                 </table>
@@ -127,7 +129,7 @@
                             <td><span class="badge">{{ $log->device }}</span></td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="muted">No punches on this date. Press "Sync today" or pick another date.</td></tr>
+                        <tr><td colspan="6" class="muted">No punches on this date.@if (\Alal\Zkteco\Support\Access::allows('sync')) Press "Sync today" or pick another date.@endif</td></tr>
                     @endforelse
                     </tbody>
                 </table>

@@ -30,8 +30,23 @@ return [
     |--------------------------------------------------------------------------
     |
     | Attendance list (date-wise, daily In/Out), device CRUD, live device info
-    | and "Sync now". Served at /{prefix}. Protect them with your own
-    | middleware (the default requires an authenticated user).
+    | and "Sync now", served at /{prefix}.
+    |
+    | middleware:  applied to every dashboard route. The default requires a
+    |              logged-in user; add your own (e.g. 'verified', a role
+    |              middleware) as needed.
+    |
+    | permissions: optional Gate ability per action. null = only the
+    |              middleware above. Set one ability for everything, or a
+    |              different one per action, e.g.
+    |
+    |   'view'   => 'zkteco.view',
+    |   'sync'   => 'zkteco.sync',
+    |   'manage' => 'zkteco.manage',
+    |
+    | Checked with Laravel's `can:` middleware / Gate, so Gate::define(),
+    | policies and spatie/laravel-permission all work. Buttons the user may
+    | not use are hidden.
     |
     */
 
@@ -40,6 +55,12 @@ return [
         'prefix'     => env('ZKTECO_ROUTE_PREFIX', 'zkteco'),
         'middleware' => ['web', 'auth'],
         'name'       => 'zkteco.',
+
+        'permissions' => [
+            'view'   => env('ZKTECO_PERMISSION_VIEW'),    // attendance list, devices list / info
+            'sync'   => env('ZKTECO_PERMISSION_SYNC'),    // Sync buttons
+            'manage' => env('ZKTECO_PERMISSION_MANAGE'),  // add / edit / delete / activate devices
+        ],
     ],
 
     /*
